@@ -8,27 +8,32 @@ namespace BookDesk.App;
 public partial class MainWindow : Window
 {
     private readonly BookCatalog _catalog = new();
-    private readonly ObservableCollection<Book> _view = new();
+    private readonly ObservableCollection<Book> _booksView = new();
 
     public MainWindow()
     {
         InitializeComponent();
-        ModeLabel.Text = DefectMode.Enabled
-            ? "Режим: дефектная учебная версия (DefectMode=ON)"
-            : "Режим: исправленная версия (DefectMode=OFF)";
-
         _catalog.SeedDemo();
         RefreshView(_catalog.Items);
-        BooksGrid.ItemsSource = _view;
+        BooksGrid.ItemsSource = _booksView;
         SearchBox.Text = string.Empty;
         SearchBox.ToolTip = "Поиск по названию";
     }
 
     private void RefreshView(IReadOnlyList<Book> items)
     {
-        _view.Clear();
+        _booksView.Clear();
         foreach (var book in items)
-            _view.Add(book);
+            _booksView.Add(book);
+    }
+
+    // после add/edit/delete сохраняем текущий фильтр поиска
+    private void RefreshKeepingFilter()
+    {
+        if (string.IsNullOrWhiteSpace(SearchBox.Text))
+            RefreshView(_catalog.Items);
+        else
+            RefreshView(_catalog.Search(SearchBox.Text));
     }
 
     private void SearchButton_Click(object sender, RoutedEventArgs e)
@@ -41,6 +46,7 @@ public partial class MainWindow : Window
     private void ResetButton_Click(object sender, RoutedEventArgs e)
     {
         SearchBox.Text = string.Empty;
+        ClearForm();
         RefreshView(_catalog.Items);
         StatusLabel.Text = "Список сброшен.";
     }
@@ -56,7 +62,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private Book ReadForm(out string? parseError)
+    private Book TryReadBookForm(out string? parseError)
     {
         parseError = null;
         var book = new Book
@@ -77,7 +83,7 @@ public partial class MainWindow : Window
 
     private void AddButton_Click(object sender, RoutedEventArgs e)
     {
-        var book = ReadForm(out var parseError);
+        var book = TryReadBookForm(out var parseError);
         if (parseError != null)
         {
             StatusLabel.Text = parseError;
@@ -92,7 +98,7 @@ public partial class MainWindow : Window
         }
 
         ClearForm();
-        RefreshView(_catalog.Items);
+        RefreshKeepingFilter();
         StatusLabel.Text = "Добавлено.";
     }
 
@@ -104,7 +110,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var edited = ReadForm(out var parseError);
+        var edited = TryReadBookForm(out var parseError);
         if (parseError != null)
         {
             StatusLabel.Text = parseError;
@@ -118,7 +124,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        RefreshView(_catalog.Items);
+        RefreshKeepingFilter();
         StatusLabel.Text = "Изменено.";
     }
 
@@ -133,7 +139,7 @@ public partial class MainWindow : Window
         }
 
         ClearForm();
-        RefreshView(_catalog.Items);
+        RefreshKeepingFilter();
         StatusLabel.Text = "Удалено.";
     }
 

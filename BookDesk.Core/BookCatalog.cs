@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace BookDesk.Core;
 
 public class BookCatalog
@@ -8,20 +10,27 @@ public class BookCatalog
 
     public string? TryAdd(Book book, string priceText)
     {
-        var errors = BookValidator.Validate(book, priceText);
-        if (errors.Count > 0)
-            return string.Join(" ", errors);
+        Debug.WriteLine("TryAdd: начало добавления книги");
+        Debug.WriteLine($"TryAdd: title='{book.Title}', copies={book.Copies}");
+
+        var error = FormatValidationErrors(book, priceText);
+        if (error != null)
+        {
+            Debug.WriteLine("TryAdd: валидация не прошла");
+            return error;
+        }
 
         book.RecalcTotal();
+        Debug.Assert(book.Total >= 0, "Итоговая стоимость не должна быть отрицательной");
         _items.Add(book);
         return null;
     }
 
     public string? TryUpdate(Book existing, Book edited, string priceText)
     {
-        var errors = BookValidator.Validate(edited, priceText);
-        if (errors.Count > 0)
-            return string.Join(" ", errors);
+        var error = FormatValidationErrors(edited, priceText);
+        if (error != null)
+            return error;
 
         existing.Title = edited.Title;
         existing.Genre = edited.Genre;
@@ -31,9 +40,15 @@ public class BookCatalog
         return null;
     }
 
-    /// <summary>
-    /// Удаление. BUG-03 в дефектной версии: при selected == null удаляется первая запись.
-    /// </summary>
+    // общая проверка: убрано дублирование Validate + Join из TryAdd/TryUpdate
+    private static string? FormatValidationErrors(Book book, string priceText)
+    {
+        var errors = BookValidator.Validate(book, priceText);
+        if (errors.Count == 0)
+            return null;
+        return string.Join(" ", errors);
+    }
+
     public string? TryDelete(Book? selected)
     {
         if (DefectMode.Enabled)
@@ -56,9 +71,6 @@ public class BookCatalog
         return null;
     }
 
-    /// <summary>
-    /// Поиск по названию. BUG-04 в дефектной версии: сравнение с учётом регистра.
-    /// </summary>
     public IReadOnlyList<Book> Search(string? query)
     {
         if (string.IsNullOrWhiteSpace(query))

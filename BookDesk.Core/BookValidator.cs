@@ -14,7 +14,6 @@ public static class BookValidator
         if (string.IsNullOrWhiteSpace(book.Genre))
             errors.Add("Укажите жанр.");
 
-        // BUG-01 (дефектная версия): нет проверки Copies < 0
         if (DefectMode.Enabled)
         {
             if (book.Copies > 5000)
@@ -26,7 +25,13 @@ public static class BookValidator
                 errors.Add("Число экземпляров должно быть от 0 до 5000.");
         }
 
-        // BUG-05 (дефектная): пустая цена становится 0 и проходит дальше
+        TryAssignPrice(book, priceText, errors);
+        return errors;
+    }
+
+    // разбор цены вынесен из Validate, чтобы метод был короче
+    private static void TryAssignPrice(Book book, string priceText, List<string> errors)
+    {
         var normalized = (priceText ?? string.Empty).Trim().Replace(',', '.');
 
         if (DefectMode.Enabled)
@@ -34,33 +39,30 @@ public static class BookValidator
             if (string.IsNullOrWhiteSpace(normalized))
             {
                 book.Price = 0;
+                return;
             }
-            else if (!decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var price))
+
+            if (!decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var price))
             {
                 errors.Add("Цена должна быть числом.");
+                return;
             }
-            else
-            {
-                book.Price = price;
-                if (book.Price <= 0)
-                    errors.Add("Цена должна быть больше нуля.");
-            }
-        }
-        else
-        {
-            if (string.IsNullOrWhiteSpace(normalized) ||
-                !decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var price))
-            {
-                errors.Add("Цена должна быть числом.");
-            }
-            else
-            {
-                book.Price = price;
-                if (book.Price <= 0)
-                    errors.Add("Цена должна быть больше нуля.");
-            }
+
+            book.Price = price;
+            if (book.Price <= 0)
+                errors.Add("Цена должна быть больше нуля.");
+            return;
         }
 
-        return errors;
+        if (string.IsNullOrWhiteSpace(normalized) ||
+            !decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed))
+        {
+            errors.Add("Цена должна быть числом.");
+            return;
+        }
+
+        book.Price = parsed;
+        if (book.Price <= 0)
+            errors.Add("Цена должна быть больше нуля.");
     }
 }
